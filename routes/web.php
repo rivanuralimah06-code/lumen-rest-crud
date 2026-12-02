@@ -32,8 +32,21 @@ $router->get('/users/{userId}', 'UsersController@show');
 $router->get('posts', 'PostsController@index');
 
 // Product
-$router->get('/products', 'ProductsController@index');
-$router->post('/products', 'ProductsController@store');
-$router->get('/products/{id}', 'ProductsController@show');
-$router->put('/products/{id}', 'ProductsController@update');
-$router->delete('/products/{id}', 'ProductsController@destroy');
+$router->group(['middleware' => ['auth']], function () use ($router) {
+    $router->get('/products', 'ProductsController@index');
+    $router->post('/products', 'ProductsController@store');
+    $router->get('/products/{id}', 'ProductsController@show');
+    $router->put('/products/{id}', 'ProductsController@update');
+    $router->delete('/products/{id}', 'ProductsController@destroy');
+});
+
+// authentication
+$router->group(['prefix' => 'auth'], function () use ($router) {
+    $router->post('/register', 'AuthController@register');
+    $router->post('/login', 'AuthController@login');
+});
+
+$router->group(['prefix' => 'public', 'namespace' => 'Public'], function () use ($router) {
+    $router->get('/products', 'ProductsController@index');
+    $router->get('/products/{id}', 'ProductsController@show');
+});

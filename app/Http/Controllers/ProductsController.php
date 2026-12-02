@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -70,15 +72,36 @@ class ProductsController extends Controller
         return response('Unsupported Media Type', 415);
     }
 
+    private function forbidden($format)
+    {
+        return $this->respond([
+            'success' => false,
+            'status'  => 403,
+            'message' => 'You are unauthorized'
+        ], 403, $format);
+    }
+
     // ---------- CRUD ----------
 
-    // GET /products  (Accept) -> response sudah dirapikan
+    // GET /products  (Accept)
     public function index(Request $request)
     {
         $format = $this->getFormat($request);
         if (!$format) return $this->notAcceptable();
 
-        $products = Product::orderBy('id', 'DESC')->paginate(2)->toArray();
+        // authorization
+        if (Gate::denies('read-product')) {
+            return $this->forbidden($format);
+        }
+
+        if (Auth::user()->role === 'admin') {
+            // admin: semua products
+            $products = Product::orderBy('id', 'DESC')->paginate(2)->toArray();
+        } else {
+            // editor: hanya product milik user yang login
+            $products = Product::where('user_id', Auth::user()->id)->orderBy('id', 'DESC')->paginate(2)->toArray();
+        }
+        // authorization end
 
         $response = [
             'total_count' => $products['total'],
@@ -100,7 +123,14 @@ class ProductsController extends Controller
         if (!$format) return $this->notAcceptable();
         if (!$this->isJsonContent($request)) return $this->unsupportedMedia();
 
+        // authorization
+        if (Gate::denies('create-product')) {
+            return $this->forbidden($format);
+        }
+        // authorization end
+
         $input = $request->all();
+        $input['user_id'] = Auth::id();
 
         $validator = Validator::make($input, $this->rules);
         if ($validator->fails()) {
@@ -122,6 +152,12 @@ class ProductsController extends Controller
             return $this->respond(['message' => 'Product not found'], 404, $format);
         }
 
+        // authorization
+        if (Gate::denies('show-product', $product)) {
+            return $this->forbidden($format);
+        }
+        // authorization end
+
         return $this->respond($product->toArray(), 200, $format, 'product');
     }
 
@@ -136,6 +172,12 @@ class ProductsController extends Controller
         if (!$product) {
             return $this->respond(['message' => 'Product not found'], 404, $format);
         }
+
+        // authorization
+        if (Gate::denies('update-product', $product)) {
+            return $this->forbidden($format);
+        }
+        // authorization end
 
         $input = $request->all();
 
@@ -170,6 +212,12 @@ class ProductsController extends Controller
         if (!$product) {
             return $this->respond(['message' => 'Product not found'], 404, $format);
         }
+
+        // authorization
+        if (Gate::denies('delete-product', $product)) {
+            return $this->forbidden($format);
+        }
+        // authorization end
 
         $product->delete();
 

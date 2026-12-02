@@ -8,9 +8,9 @@ class Product extends Model
 {
     // Model Product -> tabel products (otomatis)
 
-    protected $fillable = [
+          protected $fillable = [
         'name', 'sku', 'category', 'description',
-        'price', 'stock', 'status'
+        'price', 'stock', 'status', 'user_id'
     ];
 
     // update created_at dan updated_at secara otomatis
